@@ -39,6 +39,9 @@ Abra http://127.0.0.1:4173. Mantenha o terminal aberto durante o uso. Não é ne
 
 ## O que funciona
 
+- **Buscar no Hub:** use Buscar na barra superior ou `Ctrl+K` / `⌘K`. Combine palavras com ou sem acento, filtre por tipo e abra o resultado no próprio Hub. A busca é local e cobre textos e metadados cadastrados, como anotações, murais, assuntos, referências, arquivos, livros, links, atividades, compromissos e sessões. Para anexos, consulta nomes e descrições salvas. O conteúdo interno de PDFs e outros arquivos não é indexado.
+- **Reflexão do dia:** Meu espaço mostra uma frase original curta, escolhida pela data local. A mesma frase permanece durante o dia, inclusive após recarregar a página.
+
 - Identidade visual: logo atualizada, fundos de leitura claros/escuros, violeta nas ações e no foco de teclado, turquesa no progresso e coral em Descobertas. Sucesso, aviso, erro e informação usam cores próprias acompanhadas de texto. As antigas opções de cores são migradas para a identidade LC, preservando o tema e os registros.
 
 - Navegação simplificada: seis destinos principais — Meu espaço, Estudos, Documentos, Biblioteca, Anotações e Sessões. Meu espaço reúne Visão geral e Quadro de atividades em abas permanentes abaixo da saudação, que acompanham a rolagem. O Quadro continua completo, com atividades de qualquer prazo ou sem data. Links e vídeos e Todo o acervo ficam no topo de Estudos; Sem assunto é acessível em Todo o acervo. Pausa e Puzzle e Evolução continuam em Sessões. Os endereços anteriores, inclusive `#board`, continuam funcionando.
