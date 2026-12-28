@@ -1,7 +1,9 @@
 import {SPACE_TABS,IMAGE_LIMIT,IMAGE_PIXELS,spaceFiles,spaceText,newVisual} from './spaces.js';
 import {DOCUMENT_ACCEPT,documentFormat,inspectDocument} from './documents.js';
 import {studyMarkdown} from './study-export.js';
-import {noteStudyAreaIds,studyRecords,studySubjectCounts,studySubjects} from './study-catalog.js';
+import {HUB_SEARCH_TYPES,buildHubIndex,searchHub} from './hub-search.js';
+import {dailyReflection} from './daily-reflection.js';
+import {noteStudyAreaIds,studyRecords,studySubjectCounts,studySubjects,studySearchText} from './study-catalog.js';
 import {PUZZLE_LEVELS,DIRECTION_NAMES,createPuzzle,tileSides,puzzleProgress,puzzleHint} from './puzzle.js';
 import {createGameUI} from './games-ui.js';
 import {STORAGE_KEY,uid,today,validLocalDate,dayAppointments,movePlannedTask,createInitial,safeUrl,completeTimer,timerFinished,timerDisplay,timerElapsed,pauseTimer,resumeTimer,resetTimer,setPauseReminder,timerNotices,percentages,readState,writeState,validateState,divisionFor,subgroupFor,pauseElapsed,totalPauseElapsed,DISCOVERY_STATUSES,DISCOVERY_KINDS,makeDiscovery,discoveryConnections,timestampUrl,pdfFileStore,pdfBackupFiles,decodePdfBackup,adjustHighlights} from './data.js';
@@ -166,7 +168,7 @@ function render(replaceRoute=false){
   if(recovery){document.body.classList.remove('canvas-is-expanded');renderedPage='recovery';document.title='Hub LC · Recuperação';root.innerHTML=`<main class="recovery card"><p class="eyebrow">Seus registros primeiro</p><h1>Vamos recuperar seu espaço</h1><p>Os dados salvos não puderam ser lidos. Você pode guardar o arquivo original ou importar um backup válido.</p><div class="button-row section-gap">${button('Baixar dados originais','raw-export')}${button('Importar backup','import','','primary')}</div><input type="file" id="import-file" accept="application/json,.json" hidden><p class="note-status">Nenhum dado existente foi substituído.</p></main>`;if(focused)focusContent();return;}
   const title=nav.find(n=>n[0]===view)?.[1]||'Preferências',crumb=view==='board'?'Meu espaço':title;
   document.title=`Hub LC · ${view==='areas'&&studyScope==='subject'?state.areas.find(a=>a.id===areaFilter)?.name||title:title}`;
-  root.innerHTML=`<a class="skip-link" href="#main">Pular para o conteúdo</a><div class="shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" id="app-sidebar"><div class="sidebar-header"><a href="#home" class="brand" data-view="home" aria-label="Hub LC · Meu espaço" title="Meu espaço">${brandLogo}<span class="brand-tagline">seu universo de ideias</span></a>${sidebarToggle()}</div><nav class="nav-group" aria-label="Navegação principal">${primaryViews.map(key=>nav.find(n=>n[0]===key)).map(([key,label,symbol])=>`<button type="button" data-view="${key}" aria-label="${e(label)}" title="${e(label)}" class="${(primaryView()===key)?'active':''}" ${(primaryView()===key)?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${icon(key==='documents'?'file':key)}</span><span class="nav-text">${label}</span></button>`).join('')}</nav><div class="sidebar-footer"><nav class="nav-group" aria-label="Preferências"><button type="button" data-view="settings" aria-label="Preferências" title="Preferências" class="${view==='settings'?'active':''}" ${view==='settings'?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${icon('settings')}</span><span class="nav-text">Preferências</span></button></nav><div class="workspace-profile" title="${e(profileName()||'Meu espaço')}"><span class="profile-avatar">${e(profileInitials())}</span><div><strong>${e(profileName()||'Meu espaço')}</strong><small>Feito para suas ideias</small></div><span class="profile-dot" aria-hidden="true"></span></div></div></aside><div class="workspace"><div class="topbar"><span class="crumb">${e(crumb)}</span><time class="topbar-date" datetime="${today()}">${e(calendarLabel())}</time>${view==='home'||view==='areas'?'':button(icon('download')+'<span>Exportar MD</span>','export-md','','quiet export-shortcut')}<button type="button" class="btn quiet settings-shortcut" data-view="settings" aria-label="Preferências" title="Preferências">${icon('settings')}</button>${view==='areas'?'':button(icon('plus')+'<span>Anotação</span>','new-note','','topbar-create')}</div><div class="data-warning" data-storage-warning role="alert" hidden><span>Há alterações ainda não salvas no navegador.</span>${button('Exportar backup','export')}</div><main id="main" data-page="${view}" tabindex="-1">${['home','board'].includes(view)?personalHeader():''}${studyReturnBar()}${workspaceTabs()}${({home:home,areas:areas,documents:documents,discoveries:discoveries,board:board,books:books,notes:notes,sessions:sessions,puzzle:puzzle,evolution:evolution,settings:settings}[view]||home)()}</main><footer class="workspace-footer"><span>Seu espaço, no seu ritmo.</span><span class="local-state" data-save-status role="status"></span></footer></div></div><input type="file" id="import-file" accept="application/json,.json" hidden><input type="file" id="pdf-file" accept="${DOCUMENT_ACCEPT}" multiple hidden><input type="file" id="pdf-replace-file" accept="${DOCUMENT_ACCEPT}" hidden>`;
+  root.innerHTML=`<a class="skip-link" href="#main">Pular para o conteúdo</a><div class="shell ${sidebarCollapsed?'sidebar-collapsed':''}"><aside class="sidebar" id="app-sidebar"><div class="sidebar-header"><a href="#home" class="brand" data-view="home" aria-label="Hub LC · Meu espaço" title="Meu espaço">${brandLogo}<span class="brand-tagline">seu universo de ideias</span></a>${sidebarToggle()}</div><nav class="nav-group" aria-label="Navegação principal">${primaryViews.map(key=>nav.find(n=>n[0]===key)).map(([key,label,symbol])=>`<button type="button" data-view="${key}" aria-label="${e(label)}" title="${e(label)}" class="${(primaryView()===key)?'active':''}" ${(primaryView()===key)?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${icon(key==='documents'?'file':key)}</span><span class="nav-text">${label}</span></button>`).join('')}</nav><div class="sidebar-footer"><nav class="nav-group" aria-label="Preferências"><button type="button" data-view="settings" aria-label="Preferências" title="Preferências" class="${view==='settings'?'active':''}" ${view==='settings'?'aria-current="page"':''}><span class="nav-symbol" aria-hidden="true">${icon('settings')}</span><span class="nav-text">Preferências</span></button></nav><div class="workspace-profile" title="${e(profileName()||'Meu espaço')}"><span class="profile-avatar">${e(profileInitials())}</span><div><strong>${e(profileName()||'Meu espaço')}</strong><small>Feito para suas ideias</small></div><span class="profile-dot" aria-hidden="true"></span></div></div></aside><div class="workspace"><div class="topbar"><span class="crumb">${e(crumb)}</span><time class="topbar-date" datetime="${today()}">${e(calendarLabel())}</time>${button(icon('search')+'<span>Buscar</span>','hub-search','aria-label="Buscar no Hub" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" title="Buscar no Hub (Ctrl ou ⌘ + K)"','quiet hub-search-trigger')}${view==='home'||view==='areas'?'':button(icon('download')+'<span>Exportar MD</span>','export-md','','quiet export-shortcut')}<button type="button" class="btn quiet settings-shortcut" data-view="settings" aria-label="Preferências" title="Preferências">${icon('settings')}</button>${view==='areas'?'':button(icon('plus')+'<span>Anotação</span>','new-note','','topbar-create')}</div><div class="data-warning" data-storage-warning role="alert" hidden><span>Há alterações ainda não salvas no navegador.</span>${button('Exportar backup','export')}</div><main id="main" data-page="${view}" tabindex="-1">${['home','board'].includes(view)?personalHeader():''}${studyReturnBar()}${workspaceTabs()}${({home:home,areas:areas,documents:documents,discoveries:discoveries,board:board,books:books,notes:notes,sessions:sessions,puzzle:puzzle,evolution:evolution,settings:settings}[view]||home)()}</main><footer class="workspace-footer"><span>Seu espaço, no seu ritmo.</span><span class="local-state" data-save-status role="status"></span></footer></div></div><input type="file" id="import-file" accept="application/json,.json" hidden><input type="file" id="pdf-file" accept="${DOCUMENT_ACCEPT}" multiple hidden><input type="file" id="pdf-replace-file" accept="${DOCUMENT_ACCEPT}" hidden>`;
   renderedPage=[view,selectedBook,bookTab,selectedDocument,selectedDiscovery,view==='notes'?selectedNote+'|'+noteTab:'',view==='areas'?studyRoute():''].join(':');
   syncPersonalTabs();initStudySwitcher();loadSpaceFiles();enhanceFilters();updateSaveStatus();tick();updatePuzzle();gameUI.afterRender();fitCanvas();restoreCanvas();syncExpandedCanvas();loadDocumentPreview();if($('#note-body')){const editor=$('#note-body');editor.addEventListener('scroll',updateHighlightBackdrop);layoutObserver.observe(editor);}const canvas=$('.canvas');if(canvas){layoutObserver.observe(canvas);document.querySelectorAll('.sticky').forEach(el=>layoutObserver.observe(el));}
   if(!dialog.open&&focused)restoreFocus(focused);
@@ -289,7 +291,104 @@ function documentForm(id){
   const d=state.documents.find(d=>d.id===id);
   openForm('Detalhes do documento',field('Título','title',d.title,'text','required maxlength="500"')+select('Assunto (opcional)','areaId',areaOptions(d.areaId))+`<p class="note-status">Arquivo: ${e(d.fileName)}. Excluir o documento preserva suas notas e atividades.</p>`,f=>{d.title=f.title.trim();d.areaId=f.areaId;save();render();return true;},()=>deleteRecord('documents',id));
 }
-function navigate(to){rememberDocumentList();documentListReturn=false;persistDocumentList();rememberStudyContext();closeStudyPanel();studyReturn='';persistStudyNavigation();if(to==='areas'){openStudy();return;}if(to==='notes')selectedNote='';selectedBook='';documentType='';studyKind='all';selectedDocument='';noteDocumentFilter='';selectedDiscovery='';discoveryStatus='';discoveryKind='';noteDiscoveryFilter='';view=to;query='';areaFilter='';divisionFilter='';bookFilter='';noteFilter='';render();window.scrollTo({top:0});}
+function navigate(to,route=''){rememberDocumentList();documentListReturn=false;persistDocumentList();rememberStudyContext();closeStudyPanel();studyReturn='';persistStudyNavigation();if(to==='areas'){openStudy();return;}if(to==='notes')selectedNote='';selectedBook='';documentType='';studyKind='all';selectedDocument='';noteDocumentFilter='';selectedDiscovery='';discoveryStatus='';discoveryKind='';noteDiscoveryFilter='';view=to;query='';areaFilter='';divisionFilter='';bookFilter='';noteFilter='';if(route)applyWorkspaceRoute(route);render();window.scrollTo({top:0});}
+function openHubSearch(){
+  if(recovery||expandedDocument||expandedCanvasId||$('dialog:modal'))return;
+  closeStudyPanel();
+  const panel=document.createElement('dialog');
+  panel.className='hub-search-dialog';
+  panel.setAttribute('aria-labelledby','hub-search-title');
+  panel.innerHTML=`
+    <header class="hub-search-heading"><h2 id="hub-search-title">Buscar no Hub</h2>
+      <button class="btn quiet icon-button" type="button" data-search-close aria-label="Fechar busca">×</button></header>
+    <div class="hub-search-fields">
+      <label class="field"><span>Palavras-chave</span><input type="search" id="hub-keywords" autofocus
+        placeholder="Ex.: memória, capítulo, próxima leitura" maxlength="160" autocomplete="off"></label>
+      <label class="field"><span>Tipo</span><select id="hub-search-type">
+        <option value="">Todos os tipos</option>${Object.entries(HUB_SEARCH_TYPES).map(([key,label])=>
+          `<option value="${key}">${label}</option>`).join('')}</select></label>
+    </div>
+    <p class="hub-search-status" role="status"></p>
+    <ul class="hub-search-results" aria-label="Resultados"></ul>`;
+  const input=panel.querySelector('#hub-keywords');
+  const type=panel.querySelector('#hub-search-type');
+  const status=panel.querySelector('.hub-search-status');
+  const results=panel.querySelector('.hub-search-results');
+  const index=buildHubIndex(state);
+  let rows=[];
+  function update(){
+    const found=searchHub(index,input.value,{kind:type.value});
+    rows=found.rows;
+    status.textContent=!studySearchText(input.value).match(/[\p{L}\p{N}]/u)
+      ? 'Encontre palavras nos seus registros e nos detalhes dos materiais.'
+      : !found.total ? 'Nenhum resultado. Tente outra palavra ou amplie o filtro.'
+      : found.total>rows.length ? `Mostrando ${rows.length} de ${found.total} resultados. Refine a busca para ver os demais.`
+      : quantity(found.total,'resultado','resultados');
+    results.innerHTML=rows.map((row,i)=>`<li><button type="button" data-search-row="${i}">
+      <span class="hub-result-main"><span class="hub-result-type">${e(HUB_SEARCH_TYPES[row.kind])}</span>
+        <strong>${e(row.title)}</strong>${row.context?`<small>${e(row.context)}</small>`:''}
+        ${row.excerpt?`<span class="hub-result-excerpt">${e(row.excerpt)}</span>`:''}</span>${icon('next')}</button></li>`).join('');
+  }
+  function openResult(index){
+    const found=rows[index];
+    if(!found)return;
+    panel.close();
+    openHubResult(found);
+  }
+  input.addEventListener('input',event=>{if(!event.isComposing)update();});
+  input.addEventListener('compositionend',update);
+  type.addEventListener('change',update);
+  panel.querySelector('[data-search-close]').addEventListener('click',()=>panel.close());
+  results.addEventListener('click',event=>{
+    const row=event.target.closest('[data-search-row]');
+    if(row)openResult(Number(row.dataset.searchRow));
+  });
+  panel.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.stopPropagation();return;}
+    if(event.isComposing)return;
+    const row=event.target.closest('[data-search-row]');
+    if(event.target===input&&event.key==='Enter'&&rows.length){event.preventDefault();openResult(0);return;}
+    if(!['ArrowDown','ArrowUp'].includes(event.key)||(!row&&event.target!==input))return;
+    event.preventDefault();
+    const index=row?Number(row.dataset.searchRow):-1;
+    const next=index+(event.key==='ArrowDown'?1:-1);
+    if(next<0)input.focus();
+    else results.querySelector(`[data-search-row="${next}"]`)?.focus();
+  });
+  panel.addEventListener('close',()=>panel.remove(),{once:true});
+  document.body.append(panel);
+  update();
+  panel.showModal();
+}
+
+function openHubResult({kind,id,section}){
+  const item=state[kind].find(record=>record.id===id);
+  if(!item){toast('Este registro não está mais disponível.','warning');return;}
+  if(kind==='areas'){openStudy(id);return;}
+  if(kind==='documents'||kind==='discoveries'){navigate(kind,`#${kind}/${id}`);return;}
+  if(kind==='books'){navigate('books',`#books/${id}/${section||'overview'}`);return;}
+  if(kind==='notes'){
+    const tab=section||(item.kind==='canvas'?'canvas':'notebook');
+    if(item.bookId){
+      const bookTab=item.kind==='canvas'?'canvas':'topics';
+      navigate('books',`#books/${item.bookId}/${bookTab}/${id}/${tab}`);
+    }else navigate('notes',`#notes/${id}/${tab}`);
+    return;
+  }
+  if(kind==='materials'){materialForm(id);return;}
+  if(kind==='tasks'){navigate('board');taskForm(id);return;}
+  if(kind==='sessions'){navigate('sessions');sessionForm(id);return;}
+  navigate('home');appointmentForm(id);
+}
+
+document.addEventListener('keydown',event=>{
+  if(event.defaultPrevented||event.isComposing||event.repeat||event.altKey||event.shiftKey||
+    !(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='k'||recovery||expandedDocument||
+    expandedCanvasId||$('dialog:modal'))return;
+  event.preventDefault();
+  openHubSearch();
+});
+
 function commitDay(change){
   // Space uploads hold references to their owner until their IndexedDB write finishes.
   if(spaceBusy)throw new Error('Aguarde os arquivos terminarem de ser guardados e tente novamente.');
@@ -368,6 +467,7 @@ function home(){
   return `
   ${homeToday()}
   <section class="resume-study cozy-resume" aria-labelledby="resume-title"><div class="row"><p class="eyebrow">${hasTimer||last||recentNotes.length?'De onde você parou':'Comece por aqui'}</p></div><div class="resume-horizontal"><span class="resume-icon" aria-hidden="true">&lt;/&gt;</span><div class="resume-copy"><p class="resume-subject">${e(area?divisionFor(area)+' · '+area.name:'Seu acervo')}</p><h2 id="resume-title">${e(resumeTitle)}</h2><p class="resume-description">${e(resumeText)}</p><div class="resume-context">${hasTimer?`<span class="resume-live"><span class="small-status-dot"></span>${timerFinished(state.timer)?'Concluída':state.timer.running?'Em andamento':'Em pausa'}</span><span class="resume-elapsed" data-clock>${clock(timerElapsed(state.timer))}</span>`:last?`<span>Última sessão: ${dateLabel(last.date)}</span><span>${minutesLabel(last.minutes)} registrados</span>`:`<span>${area?'Referências e anotações reunidas neste assunto.':'Explore assuntos e reúna seus materiais, no seu tempo.'}</span>`}</div></div><div class="resume-actions">${hasTimer?go('Voltar à sessão '+icon('arrow'),'sessions','quiet resume-primary'):!last&&resumeNote?button('Retomar anotação '+icon('arrow'),'open-note',`data-id="${resumeNote.id}"`,'quiet resume-primary'):area?button('Continuar estudo '+icon('arrow'),'filter-area',`data-id="${area.id}"`,'quiet resume-primary'):last?go('Ver última sessão '+icon('arrow'),'sessions','quiet resume-primary'):go('Explorar estudos '+icon('arrow'),'areas','quiet resume-primary')}${go('Ver estudos','areas','quiet')}</div></div></section>
+  <section class="home-daily-reflection" aria-labelledby="daily-reflection-title"><h2 id="daily-reflection-title">Reflexão do dia</h2><p>${e(dailyReflection(today()))}</p></section>
   <nav class="home-subjects" aria-label="Seus assuntos de estudo">${divisionNames().map((name,i)=>button(`<span class="topic-dot topic-${i%3}" aria-hidden="true"></span>${e(name==='Outros'?'Outros assuntos':name)}`,'home-division',`data-division="${e(name)}"`,'quiet')).join('')}${button(icon('plus')+' Assunto','new-area','','quiet add-subject')}</nav>
   <div class="home-editorial home-secondary"><div class="home-main-column"><section class="recent-notes" aria-labelledby="recent-title"><div class="row"><h2 id="recent-title">Anotações recentes</h2><div class="button-row">${area?button('Deste estudo','area-notes',`data-id="${area.id}"`,'quiet'):''}${go('Ver todas ↗','notes','quiet')}</div></div>${recentNotes.length?`<div class="editorial-note-list">${recentNotes.map(n=>{const d=new Date(n.updatedAt),valid=Number.isFinite(d.getTime());return `<button type="button" class="editorial-note-row" data-action="open-note" data-id="${n.id}"><span class="note-date">${valid?`<span>${d.getDate()}</span><small>${new Intl.DateTimeFormat('pt-BR',{month:'short'}).format(d).replace('.','')}</small>`:'—'}</span><span class="note-preview"><strong>${e(n.title)}</strong><span>${e((n.kind==='canvas'?n.stickies.map(p=>p.text).join(' · '):n.body).slice(0,180)||'Abra para continuar escrevendo.')}</span></span><span class="note-context">${e(n.areaId?areaName(n.areaId)+' · ':'')}${n.kind==='canvas'?quantity(n.stickies.length,'ideia'):e(n.category)}</span>${icon('arrow')}</button>`;}).join('')}</div>`:`<div class="editorial-empty"><p>Suas próximas ideias começam aqui.</p>${button('Escrever uma anotação '+icon('arrow'),'new-note','','quiet')}</div>`}</section></div>
   <aside class="home-side-column"><section class="loose-idea" aria-labelledby="idea-title"><div class="row"><h2 id="idea-title">Uma ideia solta</h2>${button(icon('plus'),'quick-note','aria-label="Guardar uma ideia rápida" title="Guardar uma ideia rápida"','quiet icon-button')}</div>${idea?`<button type="button" class="idea-paper" data-action="open-note" data-id="${idea.id}"><span>${e(idea.body.slice(0,240))}${idea.body.length>240?'…':''}</span><small>${e(idea.title)} ↗</small></button>`:`<button type="button" class="idea-paper idea-paper-empty" data-action="quick-note"><span>Uma pergunta, um pensamento, algo para guardar.</span><small>Escrever uma ideia ${icon('arrow')}</small></button>`}</section>
@@ -586,8 +686,8 @@ function board(){
   `<div class="filters"><label class="sr-only" for="query">Buscar atividades</label><input id="query" data-query placeholder="Buscar atividades" value="${e(query)}"><label class="sr-only" for="area-filter">Filtrar atividades por área</label><select id="area-filter" data-filter="area">${options(state.areas,areaFilter,'Todas as áreas')}</select></div><div class="board">${state.columns.map(c=>{const tasks=state.tasks.filter(t=>t.columnId===c.id&&(!areaFilter||t.areaId===areaFilter)&&includesQuery(t.title+' '+t.details));return `<section class="column ${c.id===state.dayPlanning.completionColumnId?'completed-column':''}" data-column="${c.id}" aria-label="${e(c.name)}"><div class="column-head"><span>${e(c.name)}</span><span class="count">${tasks.length}</span></div>${tasks.map(t=>`<article class="task" draggable="true" data-task="${t.id}">${trash('tasks',t.id,t.title)}${badge(areaName(t.areaId))}<button type="button" class="task-edit" data-action="edit-task" data-id="${t.id}"><h3>${e(t.title)}</h3></button>${t.documentId?button('Ver documento','open-document',`data-id="${t.documentId}"`,'quiet'):''}${t.discoveryId?button('Ver descoberta','open-discovery',`data-id="${t.discoveryId}"`,'quiet'):''}<small>${e(t.kind)}${t.duration?` · ${e(t.duration)} min desejados`:''}</small>${t.plannedDate?`<small>Planejada: ${dateLabel(t.plannedDate)}</small>`:''}${t.due?`<small>Prazo escolhido: ${dateLabel(t.due)}</small>`:''}<select data-task-column="${t.id}" aria-label="Mover ${e(t.title)}">${state.columns.map(x=>`<option value="${x.id}" ${x.id===t.columnId?'selected':''}>${e(x.name)}</option>`).join('')}</select></article>`).join('')}${tasks.length?'':`<small>Espaço para um próximo passo.</small>`}</section>`;}).join('')}</div><p class="note-status">Arraste os cartões ou use o seletor de coluna em cada atividade.</p>`;
 }
 function workspaceRoute(){if(view==='areas')return studyRoute();if(view==='documents'&&selectedDocument)return '#documents/'+encodeURIComponent(selectedDocument);if(view==='discoveries'&&selectedDiscovery)return '#discoveries/'+encodeURIComponent(selectedDiscovery);if(view==='books'&&selectedBook)return '#books/'+selectedBook+'/'+bookTab+(selectedNote&&['topics','canvas'].includes(bookTab)?'/'+selectedNote+'/'+noteTab:'');if(view==='notes'&&selectedNote)return '#notes/'+selectedNote+'/'+noteTab;return '#'+view;}
-function applyWorkspaceRoute(){
-  const [section,rawId,tab,noteId,tabNote]=location.hash.slice(1).split('/');let id='';try{id=decodeURIComponent(rawId||'');}catch{}
+function applyWorkspaceRoute(hash=location.hash){
+  const [section,rawId,tab,noteId,tabNote]=hash.slice(1).split('/');let id='';try{id=decodeURIComponent(rawId||'');}catch{}
   if(![...nav.map(n=>n[0]),'settings','library','biblioteca'].includes(section))return;
   view=['library','biblioteca'].includes(section)?'books':section;
   if(view==='areas'){
@@ -1162,6 +1262,7 @@ document.addEventListener('click',event=>{
   if(spaceAction(el))return;
   if(gameUI.action(el))return;
   if(action==='toggle-sidebar'){toggleSidebar();return;}
+  if(action==='hub-search'){openHubSearch();return;}
   if(action==='document-fullscreen'){toggleDocumentFullscreen();return;}
   if(action==='rotate-puzzle'){
     const index=Number(id);if(!Number.isInteger(index)||index<0||index>8)return;
